@@ -83,7 +83,9 @@ client = OpenAI(base_url="http://localhost:8080/v1", api_key="unused")
 client.chat.completions.create(model="YOUR-DEPLOYMENT", messages=[{"role": "user", "content": "Hello"}])
 ```
 
-Each call prints one audit event as a JSON line on stdout. Without an Azure resource, run the mock in `tools/MockAzureOpenAI` and point the endpoint at it (`MOCK_API_KEY` sets the key it expects).
+Each call prints one audit event as a JSON line on stdout.
+
+**Try it without Azure:** `./samples/demo.sh` starts a mock Azure OpenAI and Ledgergate, runs the [Python sample](samples/python/) (a chat call, a streamed call and an embedding), and prints the audit event for each call.
 
 The full 10-minute quickstart (Docker, Entra app registration, first policy) arrives with v0.1.
 
@@ -99,6 +101,7 @@ tests/
   Ledgergate.Gateway.Tests/  End-to-end tests through the gateway with the OpenAI SDK
 tools/
   MockAzureOpenAI/      Stand-in for the Azure OpenAI v1 API, for tests and local demos
+samples/python/         OpenAI Python SDK sample, and samples/demo.sh to run it end to end
 policies/examples/      Example deny-by-default policy
 deploy/                 Dockerfile, Helm chart and Bicep sample (M5)
 docs/                   Architecture, ADRs, audit event schema, threat model, roadmap
