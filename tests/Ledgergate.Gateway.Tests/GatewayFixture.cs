@@ -3,6 +3,8 @@ using Ledgergate.Core.Audit;
 using Ledgergate.Tools.MockAzureOpenAI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,13 +72,15 @@ public sealed class GatewayFixture : IAsyncLifetime
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
         {
+            web.UseUrls("http://127.0.0.1:0");
             web.UseSetting("Ledgergate:Upstream:Endpoint", upstreamAddress.ToString());
             web.UseSetting("Ledgergate:Upstream:ApiKey", UpstreamKey);
             web.ConfigureTestServices(services => services.AddSingleton<IAuditSink>(Audit));
         });
-        _factory.UseKestrel(0);
+        _factory.UseKestrel();
         _factory.StartServer();
-        BaseAddress = _factory.ClientOptions.BaseAddress;
+        var addresses = _factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses;
+        BaseAddress = new Uri(addresses.First());
     }
 
     public Task ResetAsync()
