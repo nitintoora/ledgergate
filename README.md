@@ -65,6 +65,8 @@ dotnet test
 # Point Ledgergate at your Azure OpenAI resource. It calls the resource's v1 API (/openai/v1/...).
 export Ledgergate__Upstream__Endpoint=https://YOUR-RESOURCE.openai.azure.com/
 export Ledgergate__Upstream__ApiKey=YOUR-AZURE-OPENAI-KEY
+# or keep the key in Key Vault, read with the gateway's managed identity:
+# export Ledgergate__Upstream__ApiKeySecretUri=https://YOUR-VAULT.vault.azure.net/secrets/aoai-key
 dotnet run --project src/Ledgergate.Gateway --urls http://localhost:8080
 curl http://localhost:8080/healthz
 

@@ -1,5 +1,6 @@
 using Ledgergate.Core.Audit;
 using Ledgergate.Gateway;
+using Microsoft.Extensions.Options;
 using Yarp.ReverseProxy.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,6 +11,11 @@ builder.Services
     .Bind(builder.Configuration.GetSection(UpstreamOptions.SectionName))
     .ValidateDataAnnotations()
     .ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<UpstreamOptions>, UpstreamOptionsValidator>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ISecretSource, KeyVaultSecretSource>();
+builder.Services.AddSingleton<IUpstreamKeyProvider, UpstreamKeyProvider>();
+builder.Services.AddHostedService<UpstreamKeyWarmup>();
 
 builder.Services.AddSingleton<IProxyConfigProvider, ModelProxyConfigProvider>();
 builder.Services
