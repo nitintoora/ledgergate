@@ -31,6 +31,8 @@ flowchart LR
 
 Apps use the standard OpenAI SDK with the base URL set to `http(s)://ledgergate/v1`. Ledgergate forwards each known route to the same path under the resource's Azure OpenAI v1 API (`https://RESOURCE.openai.azure.com/openai/v1/...`), so the model name in the request is the Azure deployment name. Ledgergate drops the credential the caller sent and adds its own Azure OpenAI key, so apps never hold the key. Upstream errors (4xx and 5xx) pass through unchanged.
 
+Streaming responses (`stream: true`) are passed on chunk by chunk as Azure sends them, with nothing buffered in Ledgergate. If the caller disconnects, Ledgergate cancels the upstream call, so an abandoned stream stops using tokens, and the call is still audited.
+
 | Route | Forwarded to |
 |-------|--------------|
 | `POST /v1/chat/completions` | `{endpoint}/openai/v1/chat/completions` |

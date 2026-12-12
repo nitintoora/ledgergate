@@ -17,15 +17,29 @@ public sealed class RequestLog
 
     public ReceivedRequest Last => _requests.LastOrDefault() ?? throw new InvalidOperationException("no requests received");
 
+    private int _cancelled;
+
+    /// <summary>How many streaming responses stopped because the caller (Ledgergate) went away.</summary>
+    public int CancelledStreams => Volatile.Read(ref _cancelled);
+
     public void Add(ReceivedRequest request) => _requests.Enqueue(request);
 
-    public void Clear() => _requests.Clear();
+    public void MarkCancelled() => Interlocked.Increment(ref _cancelled);
+
+    public void Clear()
+    {
+        _requests.Clear();
+        Interlocked.Exchange(ref _cancelled, 0);
+    }
 }
 
 /// <summary>
 /// A small stand-in for the Azure OpenAI v1 API (https://RESOURCE.openai.azure.com/openai/v1/...).
 /// It answers with fixed content and fixed token counts, so tests and the demo can run without Azure.
-/// Special model names trigger upstream errors: "trigger-429" and "trigger-500".
+/// Special model names change its behaviour:
+/// "trigger-429" and "trigger-500" return those errors;
+/// "slow-stream" waits 300 ms between streamed chunks;
+/// "endless-stream" keeps streaming (for up to a minute) until the caller disconnects.
 /// </summary>
 public static class MockAzureOpenAIServer
 {
@@ -65,7 +79,7 @@ public static class MockAzureOpenAIServer
             await next(context);
         });
 
-        app.MapPost("/openai/v1/chat/completions", ChatCompletions);
+        app.MapPost("/openai/v1/chat/completions", (HttpContext context) => ChatCompletions(context, log));
 
         return app;
     }
@@ -79,13 +93,20 @@ public static class MockAzureOpenAIServer
         return (app, new Uri(address + "/"));
     }
 
-    private static async Task ChatCompletions(HttpContext context)
+    private static async Task ChatCompletions(HttpContext context, RequestLog log)
     {
         var request = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
         var model = request?["model"]?.GetValue<string>() ?? "unknown";
 
         if (await TriggeredError(context, model))
         {
+            return;
+        }
+
+        if (request?["stream"]?.GetValue<bool>() == true)
+        {
+            var includeUsage = request["stream_options"]?["include_usage"]?.GetValue<bool>() == true;
+            await StreamChatCompletion(context, log, model, includeUsage);
             return;
         }
 
@@ -106,6 +127,87 @@ public static class MockAzureOpenAIServer
 
         context.Response.ContentType = "application/json";
         await context.Response.WriteAsync(response.ToJsonString(), context.RequestAborted);
+    }
+
+    /// <summary>Server-sent events in the shape Azure OpenAI sends them, one flush per event.</summary>
+    private static async Task StreamChatCompletion(HttpContext context, RequestLog log, string model, bool includeUsage)
+    {
+        var ct = context.RequestAborted;
+        using var cancelled = ct.Register(log.MarkCancelled);
+
+        var delay = model switch
+        {
+            "slow-stream" => TimeSpan.FromMilliseconds(300),
+            "endless-stream" => TimeSpan.FromMilliseconds(100),
+            _ => TimeSpan.Zero,
+        };
+
+        context.Response.ContentType = "text/event-stream";
+        context.Response.Headers.CacheControl = "no-cache";
+
+        try
+        {
+            await WriteEvent(context, Chunk(model, new JsonObject { ["role"] = "assistant", ["content"] = "" }, finishReason: null));
+
+            var pieces = ReplyText.Split(' ').Select((word, i) => i == 0 ? word : " " + word).ToList();
+            if (model == "endless-stream")
+            {
+                pieces = [.. Enumerable.Repeat(" more", 600)];
+            }
+
+            foreach (var piece in pieces)
+            {
+                if (delay > TimeSpan.Zero)
+                {
+                    await Task.Delay(delay, ct);
+                }
+                await WriteEvent(context, Chunk(model, new JsonObject { ["content"] = piece }, finishReason: null));
+            }
+
+            await WriteEvent(context, Chunk(model, new JsonObject(), finishReason: "stop"));
+
+            if (includeUsage)
+            {
+                var usageChunk = Chunk(model, delta: null, finishReason: null);
+                usageChunk["choices"] = new JsonArray();
+                usageChunk["usage"] = Usage();
+                await WriteEvent(context, usageChunk);
+            }
+
+            await context.Response.WriteAsync("data: [DONE]\n\n", ct);
+            await context.Response.Body.FlushAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The caller went away; stop streaming. RequestLog has already counted it.
+        }
+    }
+
+    private static JsonObject Chunk(string model, JsonObject? delta, string? finishReason)
+    {
+        var chunk = new JsonObject
+        {
+            ["id"] = "chatcmpl-mock-1",
+            ["object"] = "chat.completion.chunk",
+            ["created"] = 1765584000,
+            ["model"] = model,
+        };
+        if (delta is not null)
+        {
+            chunk["choices"] = new JsonArray(new JsonObject
+            {
+                ["index"] = 0,
+                ["delta"] = delta,
+                ["finish_reason"] = finishReason,
+            });
+        }
+        return chunk;
+    }
+
+    private static async Task WriteEvent(HttpContext context, JsonObject data)
+    {
+        await context.Response.WriteAsync($"data: {data.ToJsonString()}\n\n", context.RequestAborted);
+        await context.Response.Body.FlushAsync(context.RequestAborted);
     }
 
     private static JsonObject Usage() => new()
