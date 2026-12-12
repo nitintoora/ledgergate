@@ -29,7 +29,14 @@ flowchart LR
 
 ## Model path
 
-Apps use the standard OpenAI SDK with the base URL set to `http(s)://ledgergate/v1`. Ledgergate forwards each known route to the same path under the resource's Azure OpenAI v1 API (`https://RESOURCE.openai.azure.com/openai/v1/...`), so the model name in the request is the Azure deployment name. Ledgergate drops the credential the caller sent and adds its own Azure OpenAI key, so apps never hold the key. Upstream errors (4xx and 5xx) pass through unchanged.
+Apps use the standard OpenAI SDK with the base URL set to `http(s)://ledgergate/v1`. Ledgergate forwards each known route to the same path under the resource's Azure OpenAI v1 API (`https://RESOURCE.openai.azure.com/openai/v1/...`), so the model name in the request is the Azure deployment name. Ledgergate drops any credential the caller sent (`Authorization`, `api-key`, `Ocp-Apim-Subscription-Key`) and adds its own Azure OpenAI key, so apps never hold the key.
+
+The key comes from one of two places, never both:
+
+- `Ledgergate:Upstream:ApiKey`, set as an environment variable (`Ledgergate__Upstream__ApiKey`) for local use.
+- `Ledgergate:Upstream:ApiKeySecretUri`, a Key Vault secret such as `https://my-vault.vault.azure.net/secrets/aoai-key`, read with the gateway's managed identity (`DefaultAzureCredential`). It is read at startup, so a wrong URI or missing permission stops the gateway, then cached and re-read every `ApiKeyRefreshMinutes` (default 10) so a rotated key is picked up without a restart. If a re-read fails, the last good key keeps working.
+
+Managed identity straight to Azure OpenAI, with no key at all, is planned. Upstream errors (4xx and 5xx) pass through unchanged.
 
 Streaming responses (`stream: true`) are passed on chunk by chunk as Azure sends them, with nothing buffered in Ledgergate. If the caller disconnects, Ledgergate cancels the upstream call, so an abandoned stream stops using tokens, and the call is still audited.
 

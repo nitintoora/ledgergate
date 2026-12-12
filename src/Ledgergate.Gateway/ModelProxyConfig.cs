@@ -68,9 +68,13 @@ public sealed class ModelProxyConfigProvider(IOptions<UpstreamOptions> upstream)
 
 public static class UpstreamCredentialTransform
 {
+    /// <summary>Request headers that carry a caller's credential. None of them is forwarded upstream.</summary>
+    public static IReadOnlyList<string> CallerCredentialHeaders { get; } = ["Authorization", "api-key", "Ocp-Apim-Subscription-Key"];
+
     /// <summary>
     /// Replaces whatever credential the caller sent with Ledgergate's own Azure OpenAI key.
-    /// The OpenAI SDK always sends <c>Authorization: Bearer ...</c>; Azure must not see it.
+    /// The OpenAI SDK always sends <c>Authorization: Bearer ...</c>; Azure must not see it, and a caller
+    /// that sends its own Azure key must not get it used.
     /// </summary>
     public static IReverseProxyBuilder AddUpstreamCredential(this IReverseProxyBuilder builder) =>
         builder.AddTransforms(context =>
@@ -80,14 +84,15 @@ public static class UpstreamCredentialTransform
                 return;
             }
 
-            var options = context.Services.GetRequiredService<IOptions<UpstreamOptions>>();
-            context.AddRequestTransform(transform =>
+            var keys = context.Services.GetRequiredService<IUpstreamKeyProvider>();
+            context.AddRequestTransform(async transform =>
             {
                 var headers = transform.ProxyRequest.Headers;
-                headers.Remove("Authorization");
-                headers.Remove("api-key");
-                headers.TryAddWithoutValidation("api-key", options.Value.ApiKey);
-                return ValueTask.CompletedTask;
+                foreach (var header in CallerCredentialHeaders)
+                {
+                    headers.Remove(header);
+                }
+                headers.TryAddWithoutValidation("api-key", await keys.GetKeyAsync(transform.HttpContext.RequestAborted));
             });
         });
 }
