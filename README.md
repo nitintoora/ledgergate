@@ -16,7 +16,7 @@ This proxy focuses on that one job.
 
 | # | Feature | What it does | Status |
 |---|---------|--------------|--------|
-| 1 | Pass-through proxy | OpenAI-compatible endpoint in front of Azure OpenAI (chat, responses, embeddings, streaming); MCP Streamable HTTP proxy for `tools/list` and `tools/call` | Planned (M1, M3) |
+| 1 | Pass-through proxy | OpenAI-compatible endpoint in front of Azure OpenAI (chat, responses, embeddings, streaming); MCP Streamable HTTP proxy for `tools/list` and `tools/call` | Chat completions done; rest planned (M1, M3) |
 | 2 | Identity attribution | Validates Entra ID access tokens (user and workload identity), records `oid`, `appid` and groups, rejects anonymous calls | Planned (M2) |
 | 3 | Policy checks | Declarative YAML rules per call: allowed models, max tokens, allowed MCP servers and tools per group or use case, classification ceiling per route, deny by default | Planned (M2, M3) |
 | 4 | PII redaction | Regex and checksum detectors for Australian identifiers (TFN, Medicare, ABN, driver licence formats), emails and phones; mask, block or log-only per route | Planned (M4) |
@@ -62,13 +62,26 @@ Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 dotnet build
 dotnet test
 
-# Point the route at your Azure OpenAI resource in src/Ledgergate.Gateway/appsettings.json, then:
+# Point Ledgergate at your Azure OpenAI resource. It calls the resource's v1 API (/openai/v1/...).
+export Ledgergate__Upstream__Endpoint=https://YOUR-RESOURCE.openai.azure.com/
+export Ledgergate__Upstream__ApiKey=YOUR-AZURE-OPENAI-KEY
 dotnet run --project src/Ledgergate.Gateway --urls http://localhost:8080
 curl http://localhost:8080/healthz
 
 # Verify an audit log
 dotnet run --project src/Ledgergate.Cli -- verify path/to/audit.jsonl
 ```
+
+Then change only the base URL in your app. The model name is your Azure deployment name, and the key the app sends is dropped by Ledgergate (it sends its own key upstream):
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:8080/v1", api_key="unused")
+client.chat.completions.create(model="YOUR-DEPLOYMENT", messages=[{"role": "user", "content": "Hello"}])
+```
+
+Each call prints one audit event as a JSON line on stdout. Without an Azure resource, run the mock in `tools/MockAzureOpenAI` and point the endpoint at it (`MOCK_API_KEY` sets the key it expects).
 
 The full 10-minute quickstart (Docker, Entra app registration, first policy) arrives with v0.1.
 
@@ -81,6 +94,9 @@ src/
   Ledgergate.Cli/       ledgergate verify
 tests/
   Ledgergate.Core.Tests/
+  Ledgergate.Gateway.Tests/  End-to-end tests through the gateway with the OpenAI SDK
+tools/
+  MockAzureOpenAI/      Stand-in for the Azure OpenAI v1 API, for tests and local demos
 policies/examples/      Example deny-by-default policy
 deploy/                 Dockerfile, Helm chart and Bicep sample (M5)
 docs/                   Architecture, ADRs, audit event schema, threat model, roadmap
