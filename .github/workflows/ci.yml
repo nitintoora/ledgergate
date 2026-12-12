@@ -27,6 +27,25 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release --logger "console;verbosity=normal"
 
+  demo:
+    # The Python sample through Ledgergate against the mock Azure OpenAI: proves the OpenAI Python SDK
+    # works with only the base URL changed, and that each call writes one audit event.
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run samples/demo.sh
+        run: ./samples/demo.sh
+
   container:
     runs-on: ubuntu-latest
     needs: build-test
