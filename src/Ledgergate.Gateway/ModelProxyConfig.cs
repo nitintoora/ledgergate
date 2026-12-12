@@ -93,6 +93,9 @@ public static class UpstreamCredentialTransform
                     headers.Remove(header);
                 }
                 headers.TryAddWithoutValidation("api-key", await keys.GetKeyAsync(transform.HttpContext.RequestAborted));
+
+                // Ask Azure for an uncompressed response so Ledgergate can read token usage from it.
+                headers.AcceptEncoding.Clear();
             });
         });
 }

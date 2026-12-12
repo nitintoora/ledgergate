@@ -222,8 +222,49 @@ public static class MockAzureOpenAIServer
             return;
         }
 
+        if (request?["stream"]?.GetValue<bool>() == true)
+        {
+            await StreamResponse(context, model);
+            return;
+        }
+
         context.Response.ContentType = "application/json";
         await context.Response.WriteAsync(ResponseObject("resp_mock_1", model).ToJsonString(), context.RequestAborted);
+    }
+
+    /// <summary>Responses API streaming: typed events, with usage only on the final response.completed event.</summary>
+    private static async Task StreamResponse(HttpContext context, string model)
+    {
+        context.Response.ContentType = "text/event-stream";
+        context.Response.Headers.CacheControl = "no-cache";
+        var sequence = 0;
+
+        var created = ResponseObject("resp_mock_1", model);
+        created["status"] = "in_progress";
+        created["output"] = new JsonArray();
+        created["usage"] = null;
+        await WriteTypedEvent(context, "response.created", new JsonObject { ["response"] = created }, sequence++);
+
+        foreach (var piece in ReplyText.Split(' ').Select((word, i) => i == 0 ? word : " " + word))
+        {
+            await WriteTypedEvent(context, "response.output_text.delta", new JsonObject
+            {
+                ["item_id"] = "msg_mock_1",
+                ["output_index"] = 0,
+                ["content_index"] = 0,
+                ["delta"] = piece,
+            }, sequence++);
+        }
+
+        await WriteTypedEvent(context, "response.completed", new JsonObject { ["response"] = ResponseObject("resp_mock_1", model) }, sequence);
+    }
+
+    private static async Task WriteTypedEvent(HttpContext context, string type, JsonObject data, int sequence)
+    {
+        data["type"] = type;
+        data["sequence_number"] = sequence;
+        await context.Response.WriteAsync($"event: {type}\ndata: {data.ToJsonString()}\n\n", context.RequestAborted);
+        await context.Response.Body.FlushAsync(context.RequestAborted);
     }
 
     /// <summary>A completed Responses API object with one output message.</summary>

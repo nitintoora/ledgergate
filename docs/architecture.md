@@ -49,6 +49,12 @@ Streaming responses (`stream: true`) are passed on chunk by chunk as Azure sends
 
 Any other path or method gets a 404 from Ledgergate itself, in the OpenAI error shape (`code: route_not_found`), and is never forwarded. It is still audited, so probing shows up in the log.
 
+### Token counts
+
+Every audit event records `promptTokens` and `completionTokens` from the usage Azure reports (input and output tokens for the Responses API; prompt tokens only for embeddings). Ledgergate reads them without holding the response up: JSON responses pass through untouched and a copy is parsed at the end; streamed responses pass through one complete event at a time.
+
+For a streamed chat call, Azure only reports usage when the request sets `stream_options.include_usage`. If the caller didn't set it, Ledgergate sets it on the forwarded request and removes the extra usage-only chunk from the stream, so the caller sees exactly the stream it asked for. Ledgergate also asks Azure for uncompressed responses so it can read them, so responses are not compressed on the way back to the caller either.
+
 ## Projects
 
 | Project | Role |
