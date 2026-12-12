@@ -16,7 +16,7 @@ This proxy focuses on that one job.
 
 | # | Feature | What it does | Status |
 |---|---------|--------------|--------|
-| 1 | Pass-through proxy | OpenAI-compatible endpoint in front of Azure OpenAI (chat, responses, embeddings, streaming); MCP Streamable HTTP proxy for `tools/list` and `tools/call` | Chat completions with streaming done; rest planned (M1, M3) |
+| 1 | Pass-through proxy | OpenAI-compatible endpoint in front of Azure OpenAI (chat, responses, embeddings, streaming); MCP Streamable HTTP proxy for `tools/list` and `tools/call` | Model path done (M1); MCP planned (M3) |
 | 2 | Identity attribution | Validates Entra ID access tokens (user and workload identity), records `oid`, `appid` and groups, rejects anonymous calls | Planned (M2) |
 | 3 | Policy checks | Declarative YAML rules per call: allowed models, max tokens, allowed MCP servers and tools per group or use case, classification ceiling per route, deny by default | Planned (M2, M3) |
 | 4 | PII redaction | Regex and checksum detectors for Australian identifiers (TFN, Medicare, ABN, driver licence formats), emails and phones; mask, block or log-only per route | Planned (M4) |

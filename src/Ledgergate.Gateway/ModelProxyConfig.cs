@@ -14,10 +14,14 @@ public static class ModelRoutes
 {
     public const string ClusterId = "azure-openai";
 
-    /// <summary>OpenAI API paths that Ledgergate forwards. Anything else is answered by Ledgergate itself.</summary>
-    public static IReadOnlyList<(string RouteId, string Path)> All { get; } =
+    /// <summary>OpenAI API paths that Ledgergate forwards. Anything else gets a 404 from Ledgergate itself.</summary>
+    public static IReadOnlyList<(string RouteId, string Path, string[] Methods)> All { get; } =
     [
-        ("chat-completions", "/v1/chat/completions"),
+        ("chat-completions", "/v1/chat/completions", ["POST"]),
+        ("responses", "/v1/responses", ["POST"]),
+        // Retrieve, delete, cancel and list input items for a stored response
+        ("responses-by-id", "/v1/responses/{**rest}", ["GET", "POST", "DELETE"]),
+        ("embeddings", "/v1/embeddings", ["POST"]),
     ];
 }
 
@@ -36,7 +40,7 @@ public sealed class ModelProxyConfigProvider(IOptions<UpstreamOptions> upstream)
             {
                 RouteId = r.RouteId,
                 ClusterId = ModelRoutes.ClusterId,
-                Match = new RouteMatch { Path = r.Path, Methods = ["POST"] },
+                Match = new RouteMatch { Path = r.Path, Methods = r.Methods },
                 // /v1/chat/completions -> /openai/v1/chat/completions on the Azure resource
                 Transforms = [new Dictionary<string, string> { ["PathPrefix"] = "/openai" }],
             })];

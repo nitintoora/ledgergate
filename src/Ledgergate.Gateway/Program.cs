@@ -27,6 +27,19 @@ app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
 app.UseMiddleware<AuditMiddleware>();
 app.MapReverseProxy();
 
+// Anything Ledgergate does not forward gets a 404 in the OpenAI error shape. The audit middleware still records it.
+app.MapFallback((HttpContext context) => Results.Json(
+    new
+    {
+        error = new
+        {
+            message = $"Ledgergate does not forward {context.Request.Method} {context.Request.Path}.",
+            type = "invalid_request_error",
+            code = "route_not_found",
+        },
+    },
+    statusCode: StatusCodes.Status404NotFound));
+
 app.Run();
 
 public partial class Program;
