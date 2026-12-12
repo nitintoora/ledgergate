@@ -33,6 +33,6 @@ public sealed class AuditMiddleware(RequestDelegate next, IAuditSink sink)
             Decision = "unchecked", // Milestone 2: real policy decision and rule id
             StatusCode = context.Response.StatusCode,
             LatencyMs = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
-        }, context.RequestAborted);
+        }, CancellationToken.None); // a caller that disconnects mid-stream is still recorded
     }
 }
