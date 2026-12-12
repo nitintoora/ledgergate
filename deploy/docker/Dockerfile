@@ -1,6 +1,6 @@
 # Build from the repository root:
 #   docker build -f deploy/docker/Dockerfile -t ledgergate .
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY . .
 RUN dotnet publish src/Ledgergate.Gateway/Ledgergate.Gateway.csproj -c Release -o /app/publish /p:UseAppHost=false
