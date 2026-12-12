@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ledgergate.Cli/Ledgergate.Cli.csproj" />
+    <Project Path="src/Ledgergate.Core/Ledgergate.Core.csproj" />
+    <Project Path="src/Ledgergate.Gateway/Ledgergate.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ledgergate.Core.Tests/Ledgergate.Core.Tests.csproj" />
+  </Folder>
+</Solution>

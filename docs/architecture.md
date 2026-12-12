@@ -1,0 +1,43 @@
+# Architecture
+
+One stateless container sits between agents and the two things they call: model endpoints (Azure OpenAI first) and MCP tool servers. It fails closed: a call that is not authenticated, allowed and logged never reaches Azure or a tool.
+
+```mermaid
+flowchart LR
+    A[Agent / app<br/>OpenAI SDK] -->|Bearer token| P
+    M[MCP client] -->|Bearer token| P
+    subgraph P[Ledgergate]
+        direction TB
+        P1[1. Validate Entra ID token] --> P2[2. Evaluate policy]
+        P2 --> P3[3. Detect and redact PII]
+        P3 --> P4[4. Write audit event]
+    end
+    P -->|allowed calls only| O[Azure OpenAI]
+    P -->|allowed tools only| T[MCP tool servers]
+    P4 --> L[(Hash-chained log<br/>immutable storage)]
+    L --> S[Sentinel / SIEM]
+    K[Key Vault<br/>checkpoint key] -.-> P4
+```
+
+## Request flow
+
+1. **Identity.** Validate the Entra ID access token (user or workload identity). Record `oid`, `appid` and groups. Reject anonymous calls.
+2. **Policy.** Evaluate the YAML policy for this path, identity and use case. Deny by default. Record the decision and the rule id.
+3. **PII.** Run detectors on the request. Per route: log-only, mask or block. Record redaction counts.
+4. **Audit.** Write the event before forwarding, then a linked outcome event when the response returns, so a crash mid-call still leaves a record.
+5. **Forward.** YARP forwards to Azure OpenAI (managed identity by default) or the MCP server. Streaming responses pass through without buffering.
+
+## Projects
+
+| Project | Role |
+|---------|------|
+| `src/Ledgergate.Gateway` | ASP.NET Core host, YARP routes, middleware pipeline |
+| `src/Ledgergate.Core` | Audit event, hash chain, policy and PII interfaces. No ASP.NET dependency, so the CLI and tests use it directly |
+| `src/Ledgergate.Cli` | `ledgergate verify` and future operator commands |
+| `tests/` | Unit and integration tests |
+
+## Extension points
+
+`IPolicyEngine`, `IPiiDetector` and `IAuditSink` are the plugin seams. Open Policy Agent, Presidio or Azure AI Language PII, and Azure Confidential Ledger checkpoints can plug in later without changing the gateway.
+
+Decisions are recorded in [docs/adr](adr/).

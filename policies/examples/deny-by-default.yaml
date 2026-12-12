@@ -1,0 +1,38 @@
+# Example policy. Schema is a draft: it is finalised in milestone M2 (identity and policy).
+# Anything not allowed by a rule below is denied, and the deny is logged with rule id "default-deny".
+version: 1
+defaults:
+  effect: deny
+  failClosed: true
+
+useCases:
+  - id: uc-001
+    name: Internal knowledge assistant
+    owner: platform-team@example.gov.au
+    classificationCeiling: OFFICIAL
+
+rules:
+  - id: allow-chat-gpt4o-staff
+    description: Staff can use the approved chat model with a token cap.
+    match:
+      path: model
+      groups: ["sg-ai-users"]
+      useCase: uc-001
+    allow:
+      models: ["gpt-4o"]
+      maxTokens: 4000
+
+  - id: allow-mcp-search-readonly
+    description: The search MCP server is allowed, but only its read-only tools.
+    match:
+      path: mcp
+      groups: ["sg-ai-users"]
+      useCase: uc-001
+    allow:
+      mcpServers: ["search"]
+      tools: ["search_documents", "get_document"]
+
+pii:
+  defaultMode: log-only       # log-only | mask | block
+  routes:
+    "/openai/deployments/gpt-4o/chat/completions": mask

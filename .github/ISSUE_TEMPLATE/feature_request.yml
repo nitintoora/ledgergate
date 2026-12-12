@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest a change or addition
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project keeps a small scope on purpose. Tell us the problem first; the solution can follow.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can you not do today, and who needs it (operator, security team, assessor, developer)?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+  - type: textarea
+    id: control
+    attributes:
+      label: Control or requirement it supports (optional)
+      description: For example an ISM control, an internal policy clause, or an audit finding.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to open a pull request for this

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "audit-event.schema.json",
+  "title": "Audit event",
+  "description": "One structured record per proxied call. Version 1 (draft until v0.1).",
+  "type": "object",
+  "required": ["eventId", "timestamp", "schemaVersion", "path", "route", "decision"],
+  "properties": {
+    "eventId": { "type": "string", "description": "UUIDv7, sortable by time" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "path": { "enum": ["model", "mcp"] },
+    "route": { "type": "string" },
+    "subjectObjectId": { "type": "string", "description": "Entra ID oid of the user or workload" },
+    "clientAppId": { "type": "string", "description": "Entra ID appid / azp of the calling app" },
+    "groups": { "type": "array", "items": { "type": "string" } },
+    "useCaseId": { "type": "string", "description": "Registered AI use case the call belongs to" },
+    "model": { "type": "string" },
+    "mcpServer": { "type": "string" },
+    "tool": { "type": "string" },
+    "decision": { "enum": ["allow", "deny", "unchecked"] },
+    "ruleId": { "type": "string" },
+    "statusCode": { "type": "integer" },
+    "latencyMs": { "type": "integer" },
+    "promptTokens": { "type": "integer" },
+    "completionTokens": { "type": "integer" },
+    "redactionCounts": { "type": "object", "additionalProperties": { "type": "integer" } },
+    "bodyRef": { "type": "string", "description": "Pointer to stored bodies when capture is on" }
+  },
+  "additionalProperties": false
+}
