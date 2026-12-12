@@ -80,6 +80,9 @@ public static class MockAzureOpenAIServer
         });
 
         app.MapPost("/openai/v1/chat/completions", (HttpContext context) => ChatCompletions(context, log));
+        app.MapPost("/openai/v1/responses", Responses);
+        app.MapGet("/openai/v1/responses/{id}", (string id) => Results.Json(ResponseObject(id, "gpt-4o-mini")));
+        app.MapPost("/openai/v1/embeddings", Embeddings);
 
         return app;
     }
@@ -208,6 +211,88 @@ public static class MockAzureOpenAIServer
     {
         await context.Response.WriteAsync($"data: {data.ToJsonString()}\n\n", context.RequestAborted);
         await context.Response.Body.FlushAsync(context.RequestAborted);
+    }
+
+    private static async Task Responses(HttpContext context)
+    {
+        var request = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
+        var model = request?["model"]?.GetValue<string>() ?? "unknown";
+        if (await TriggeredError(context, model))
+        {
+            return;
+        }
+
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsync(ResponseObject("resp_mock_1", model).ToJsonString(), context.RequestAborted);
+    }
+
+    /// <summary>A completed Responses API object with one output message.</summary>
+    private static JsonObject ResponseObject(string id, string model) => new()
+    {
+        ["id"] = id,
+        ["object"] = "response",
+        ["created_at"] = 1765584000,
+        ["status"] = "completed",
+        ["model"] = model,
+        ["output"] = new JsonArray(new JsonObject
+        {
+            ["type"] = "message",
+            ["id"] = "msg_mock_1",
+            ["status"] = "completed",
+            ["role"] = "assistant",
+            ["content"] = new JsonArray(new JsonObject
+            {
+                ["type"] = "output_text",
+                ["text"] = ReplyText,
+                ["annotations"] = new JsonArray(),
+            }),
+        }),
+        ["usage"] = new JsonObject
+        {
+            ["input_tokens"] = PromptTokens,
+            ["output_tokens"] = CompletionTokens,
+            ["total_tokens"] = PromptTokens + CompletionTokens,
+        },
+    };
+
+    public const int EmbeddingDimensions = 8;
+
+    private static async Task Embeddings(HttpContext context)
+    {
+        var request = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
+        var model = request?["model"]?.GetValue<string>() ?? "unknown";
+        if (await TriggeredError(context, model))
+        {
+            return;
+        }
+
+        var inputs = request?["input"] switch
+        {
+            JsonArray array => array.Count,
+            _ => 1,
+        };
+        // The OpenAI SDKs ask for base64 by default and decode it themselves.
+        var base64 = request?["encoding_format"]?.GetValue<string>() == "base64";
+        var vector = Enumerable.Range(1, EmbeddingDimensions).Select(i => i / 10f).ToArray();
+
+        var data = new JsonArray();
+        for (var i = 0; i < inputs; i++)
+        {
+            JsonNode embedding = base64
+                ? JsonValue.Create(Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(vector.AsSpan())))
+                : new JsonArray([.. vector.Select(v => (JsonNode)JsonValue.Create(v))]);
+            data.Add(new JsonObject { ["object"] = "embedding", ["index"] = i, ["embedding"] = embedding });
+        }
+
+        var response = new JsonObject
+        {
+            ["object"] = "list",
+            ["model"] = model,
+            ["data"] = data,
+            ["usage"] = new JsonObject { ["prompt_tokens"] = PromptTokens, ["total_tokens"] = PromptTokens },
+        };
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsync(response.ToJsonString(), context.RequestAborted);
     }
 
     private static JsonObject Usage() => new()

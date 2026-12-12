@@ -36,6 +36,11 @@ Streaming responses (`stream: true`) are passed on chunk by chunk as Azure sends
 | Route | Forwarded to |
 |-------|--------------|
 | `POST /v1/chat/completions` | `{endpoint}/openai/v1/chat/completions` |
+| `POST /v1/responses` | `{endpoint}/openai/v1/responses` |
+| `GET`, `POST`, `DELETE /v1/responses/{id}/...` | `{endpoint}/openai/v1/responses/{id}/...` (retrieve, cancel, delete, input items) |
+| `POST /v1/embeddings` | `{endpoint}/openai/v1/embeddings` |
+
+Any other path or method gets a 404 from Ledgergate itself, in the OpenAI error shape (`code: route_not_found`), and is never forwarded. It is still audited, so probing shows up in the log.
 
 ## Projects
 
