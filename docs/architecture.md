@@ -27,6 +27,14 @@ flowchart LR
 4. **Audit.** Write the event before forwarding, then a linked outcome event when the response returns, so a crash mid-call still leaves a record.
 5. **Forward.** YARP forwards to Azure OpenAI (managed identity by default) or the MCP server. Streaming responses pass through without buffering.
 
+## Model path
+
+Apps use the standard OpenAI SDK with the base URL set to `http(s)://ledgergate/v1`. Ledgergate forwards each known route to the same path under the resource's Azure OpenAI v1 API (`https://RESOURCE.openai.azure.com/openai/v1/...`), so the model name in the request is the Azure deployment name. Ledgergate drops the credential the caller sent and adds its own Azure OpenAI key, so apps never hold the key. Upstream errors (4xx and 5xx) pass through unchanged.
+
+| Route | Forwarded to |
+|-------|--------------|
+| `POST /v1/chat/completions` | `{endpoint}/openai/v1/chat/completions` |
+
 ## Projects
 
 | Project | Role |

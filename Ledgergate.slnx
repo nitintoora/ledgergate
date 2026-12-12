@@ -6,5 +6,9 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Ledgergate.Core.Tests/Ledgergate.Core.Tests.csproj" />
+    <Project Path="tests/Ledgergate.Gateway.Tests/Ledgergate.Gateway.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/MockAzureOpenAI/MockAzureOpenAI.csproj" />
   </Folder>
 </Solution>

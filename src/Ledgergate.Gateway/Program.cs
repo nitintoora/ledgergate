@@ -1,17 +1,25 @@
 using Ledgergate.Core.Audit;
 using Ledgergate.Gateway;
+using Yarp.ReverseProxy.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<IAuditSink, StdoutAuditSink>();
 builder.Services
-    .AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+    .AddOptions<UpstreamOptions>()
+    .Bind(builder.Configuration.GetSection(UpstreamOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
-// TODO(Weekend 2): Microsoft.Identity.Web token validation; reject anonymous calls.
-// TODO(Weekend 2): YAML policy engine; deny by default.
-// TODO(Weekend 3): MCP Streamable HTTP route and tool allow-lists.
-// TODO(Weekend 4): PII detectors and the hash-chained audit sink.
+builder.Services.AddSingleton<IProxyConfigProvider, ModelProxyConfigProvider>();
+builder.Services
+    .AddReverseProxy()
+    .AddUpstreamCredential();
+
+// Milestone 2: Microsoft.Identity.Web token validation; reject anonymous calls.
+// Milestone 2: YAML policy engine; deny by default.
+// Milestone 3: MCP Streamable HTTP route and tool allow-lists.
+// Milestone 4: PII detectors and the hash-chained audit sink.
 
 var app = builder.Build();
 
