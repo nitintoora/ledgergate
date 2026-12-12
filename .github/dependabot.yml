@@ -12,3 +12,7 @@ updates:
     directory: /deploy/docker
     schedule:
       interval: weekly
+    ignore:
+      # Stay on the .NET LTS line; move to a new major .NET version by hand
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
